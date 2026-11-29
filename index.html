@@ -632,6 +632,13 @@
       video.setAttribute("playsinline", "");
       video.setAttribute("webkit-playsinline", "");
 
+      // 아이폰 등은 탭하기 전에는 영상을 미리 받지 않아 메타데이터가 안 온다.
+      // 그래서 크기(1280×720)를 알고 있으니 영상 판을 바로 만들어 탭할 수 있게 한다.
+      videoReady = true;
+      videoTexture = new THREE.VideoTexture(video);
+      videoTexture.colorSpace = THREE.SRGBColorSpace;
+      addBackground(videoTexture, 1280, 720);
+
       // 영상 메타데이터 로딩 완료
       video.addEventListener("loadedmetadata", () => {
 
@@ -684,9 +691,7 @@
       // 영상 로딩이 너무 오래 걸리면 이미지 사용
       videoLoadTimer = setTimeout(() => {
 
-        if (!videoReady && !videoFailed) {
-          switchToImage();
-        }
+        // 조감도 대체 이미지는 쓰지 않는다(사용자 요청 11/30)
 
       }, 15000);
 

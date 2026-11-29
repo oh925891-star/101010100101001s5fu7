@@ -87,10 +87,8 @@ export function createPark() {
   const aerialMoveGroup = new THREE.Group();
   group.add(modelMoveGroup, aerialMoveGroup);
 
-  const ready = Promise.all([
-    new GLTFLoader().loadAsync(new URL("./model.glb", import.meta.url).href),
-    new THREE.TextureLoader().loadAsync(new URL("./aerial.jpg", import.meta.url).href)
-  ]).then(([gltf, texture]) => {
+  // 조감도 이미지는 쓰지 않는다(사용자 요청 11/30: 영상으로 대체). aerial은 null.
+  const ready = new GLTFLoader().loadAsync(new URL("./model.glb", import.meta.url).href).then((gltf) => {
     const { modelRoot, mixer } = fitModel(gltf);
     const orientation = new THREE.Group();
     orientation.position.set(0, MODEL_Y, MODEL_Z);
@@ -98,15 +96,7 @@ export function createPark() {
     orientation.add(modelRoot);
     modelMoveGroup.add(orientation);
 
-    texture.colorSpace = THREE.SRGBColorSpace;
-    const height = AERIAL_WIDTH * texture.image.height / texture.image.width;
-    const aerial = new THREE.Mesh(
-      new THREE.PlaneGeometry(AERIAL_WIDTH, height),
-      new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false })
-    );
-    aerial.position.set(0, AERIAL_Y, AERIAL_Z);
-    aerialMoveGroup.add(aerial);
-    return { modelRoot, aerial, mixer };
+    return { modelRoot, aerial: null, mixer };
   });
 
   return { group, modelMoveGroup, aerialMoveGroup, ready };
