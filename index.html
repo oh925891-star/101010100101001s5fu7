@@ -780,6 +780,10 @@
       modelRoot.scale.setScalar(initialFitScale);
       modelRoot.rotation.set(0, 0, 0);
 
+      // 세운 각도도 처음(포스터 위에 눕힌 상태)으로
+      modelTilt = 0;
+      modelRoot.parent.rotation.x = Math.PI / 2;
+
     });
 
 
@@ -795,6 +799,15 @@
 
     const ROTATION_SPEED = 0.01;
     const MAX_ZOOM = 40;
+
+    // 위아래로 끌면 모델을 앞으로 세운다(0 = 포스터 위에 눕힘).
+    // 폰을 55°쯤 들고 있을 때 120° 근처가 눈높이다.
+    const TILT_SPEED = 0.006;
+    const MAX_TILT = THREE.MathUtils.degToRad(120);
+    let modelTilt = 0;
+
+    // 두 손가락 확대 중심을 잡는 데 쓰는 임시 벡터
+    const zoomFocus = new THREE.Vector3();
 
     // 영상 두드리기(탭) 판정 기준
     const TAP_MOVE_LIMIT = 10;   // px: 이 이상 움직이면 탭이 아님
@@ -1180,8 +1193,16 @@
           const deltaX = e.clientX - previousX;
           const deltaY = e.clientY - previousY;
 
-          // 좌우로만 돌린다(위아래로 끌면 모델이 뒤집혀서 뺌)
+          // 좌우: 턴테이블처럼 돌린다
           modelRoot.rotation.y += deltaX * ROTATION_SPEED;
+
+          // 위아래: 아래로 끌면 모델 위쪽이 나를 향해 일어선다(눈높이 시점)
+          modelTilt = THREE.MathUtils.clamp(
+            modelTilt + deltaY * TILT_SPEED,
+            0,
+            MAX_TILT
+          );
+          modelRoot.parent.rotation.x = Math.PI / 2 + modelTilt;
 
           previousX = e.clientX;
           previousY = e.clientY;
@@ -1211,7 +1232,21 @@
               initialFitScale * MAX_ZOOM
             );
 
+            const previousScale = modelRoot.scale.x;
             modelRoot.scale.setScalar(clampedScale);
+
+            // 두 손가락 사이 지점이 화면에서 제자리에 있도록 모델을 옮긴다.
+            // 확대 중심(모델 원점) = modelMoveGroup 위치 + orientation 위치
+            const pinchMid = getPinchMidpoint();
+            const k = clampedScale / previousScale;
+            if (pinchMid && k !== 1 &&
+                screenToAnchorLocal(pinchMid.x, pinchMid.y, zoomFocus)) {
+              const pivot = modelRoot.parent.position;
+              const cx = modelMoveGroup.position.x + pivot.x;
+              const cy = modelMoveGroup.position.y + pivot.y;
+              modelMoveGroup.position.x += (1 - k) * (zoomFocus.x - cx);
+              modelMoveGroup.position.y += (1 - k) * (zoomFocus.y - cy);
+            }
 
           } else if (dragTargetGroup === backgroundMoveGroup) {
 
