@@ -813,9 +813,9 @@
     const MAX_ZOOM = 40;
 
     // 위아래로 끌면 모델을 앞으로 세운다(0 = 포스터 위에 눕힘).
-    // 폰을 55°쯤 들고 있을 때 120° 근처가 눈높이다.
+    // 11/30 폰 테스트: + 방향은 바닥면이 보여서 − 방향으로 바꿈.
     const TILT_SPEED = 0.006;
-    const MAX_TILT = THREE.MathUtils.degToRad(120);
+    const MAX_TILT = THREE.MathUtils.degToRad(110);
     let modelTilt = 0;
 
     // 두 손가락 확대 중심을 잡는 데 쓰는 임시 벡터
@@ -1214,7 +1214,7 @@
             0,
             MAX_TILT
           );
-          modelRoot.parent.rotation.x = Math.PI / 2 + modelTilt;
+          modelRoot.parent.rotation.x = Math.PI / 2 - modelTilt;
 
           previousX = e.clientX;
           previousY = e.clientY;
