@@ -918,7 +918,7 @@
     const spinQuat = new THREE.Quaternion();
     const screenAxis = new THREE.Vector3();
     let modelPitch = 0;
-    const MIN_PITCH = THREE.MathUtils.degToRad(-60);
+    const MIN_PITCH = THREE.MathUtils.degToRad(-90);   // 뒤로도 90°(사용자 요청 11/30)
     const MAX_PITCH = THREE.MathUtils.degToRad(90);
     const pitchAxis = new THREE.Vector3(1, 0, 0);
     const lyingQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
@@ -1349,7 +1349,7 @@
             spin.quaternion.setFromAxisAngle(pitchAxis, modelPitch).multiply(lyingQuat);
             const newDot = viewDot();
             // 땅 밑면이 보이기 직전이면 더 기울이지 않는다
-            if (newDot < MIN_VIEW_DOT && newDot < oldDot) {
+            if (dy > 0 && newDot < MIN_VIEW_DOT && newDot < oldDot) {   // 앞으로 세울 때만 멈춤
               modelPitch = oldPitch;
               spin.quaternion.setFromAxisAngle(pitchAxis, modelPitch).multiply(lyingQuat);
             }
