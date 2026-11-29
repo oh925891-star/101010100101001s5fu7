@@ -142,7 +142,12 @@
     const mindarThree = new MindARThree({
       container: document.querySelector("#container"),
       imageTargetSrc: "./targets.mind",
-      maxTrack: 1
+      maxTrack: 1,
+      // 떨림 줄이기(MindAR One Euro 필터): minCF를 낮추면 덜 떨리고, beta를 낮추면 움직임 반응이 느려진다
+      filterMinCF: 0.0001,
+      filterBeta: 0.001,
+      warmupTolerance: 5,
+      missTolerance: 5
     });
 
     const { renderer, scene, camera } = mindarThree;
@@ -159,7 +164,41 @@
     videoFrame.position.set(0, VIDEO_Y, 0.002);
     videoFrame.scale.setScalar(VIDEO_WIDTH);
     backgroundMoveGroup.add(videoFrame);
-    anchor.group.add(park.group, backgroundMoveGroup);
+    // 마커 자세를 바로 쓰지 않고 smoothRoot에서 한 번 더 부드럽게 따라가게 한다.
+    // 크게 확대하면 작은 떨림도 커 보이기 때문이다.
+    const smoothRoot = new THREE.Group();
+    smoothRoot.matrixAutoUpdate = false;
+    smoothRoot.visible = false;
+    scene.add(smoothRoot);
+    smoothRoot.add(park.group, backgroundMoveGroup);
+    const SMOOTH_FACTOR = 0.2;   // 프레임마다 목표 자세로 다가가는 비율(작을수록 부드럽고 느림)
+    const smoothPos = new THREE.Vector3();
+    const smoothQuat = new THREE.Quaternion();
+    const smoothScale = new THREE.Vector3(1, 1, 1);
+    const targetPos = new THREE.Vector3();
+    const targetQuat = new THREE.Quaternion();
+    const targetScale = new THREE.Vector3();
+    let smoothHasPose = false;
+    function updateSmoothRoot() {
+      if (!anchor.group.visible) {
+        smoothRoot.visible = false;
+        smoothHasPose = false;
+        return;
+      }
+      anchor.group.updateMatrixWorld(true);
+      anchor.group.matrixWorld.decompose(targetPos, targetQuat, targetScale);
+      if (!smoothHasPose) {
+        smoothPos.copy(targetPos); smoothQuat.copy(targetQuat); smoothScale.copy(targetScale);
+        smoothHasPose = true;
+      } else {
+        smoothPos.lerp(targetPos, SMOOTH_FACTOR);
+        smoothQuat.slerp(targetQuat, SMOOTH_FACTOR);
+        smoothScale.lerp(targetScale, SMOOTH_FACTOR);
+      }
+      smoothRoot.matrix.compose(smoothPos, smoothQuat, smoothScale);
+      smoothRoot.matrixWorldNeedsUpdate = true;
+      smoothRoot.visible = true;
+    }
 
     const imageHome = new THREE.Vector3(0, 0, 0);
     const VIDEO_FILE = "./video.mp4";
@@ -750,6 +789,7 @@
           const delta = Math.min(clock.getDelta(), 0.1);
           if (mixer) mixer.update(delta);
           updateVideoBar();
+          updateSmoothRoot();
           renderer.render(scene, camera);
         });
 
@@ -771,6 +811,29 @@
     startAR();
 
     startButton.addEventListener("click", startAR);
+
+    // 폰을 가로/세로로 돌리면 카메라 영상 비율이 바뀌므로 AR을 다시 시작한다.
+    let lastLandscape = window.innerWidth > window.innerHeight;
+    let orientationTimer = null;
+    function handleOrientationChange() {
+      clearTimeout(orientationTimer);
+      orientationTimer = setTimeout(async () => {
+        const landscape = window.innerWidth > window.innerHeight;
+        if (landscape === lastLandscape || !started) return;
+        lastLandscape = landscape;
+        try {
+          renderer.setAnimationLoop(null);
+          await mindarThree.stop();
+        } catch (error) {
+          console.log("AR 정지 오류:", error);
+        }
+        started = false;
+        smoothHasPose = false;
+        startAR();
+      }, 600);
+    }
+    window.addEventListener("resize", handleOrientationChange);
+    window.addEventListener("orientationchange", handleOrientationChange);
 
 
     // 초기화
@@ -959,7 +1022,7 @@
 
       dragRaycaster.setFromCamera(dragNdc, camera);
 
-      anchor.group.updateMatrixWorld(true);
+      smoothRoot.updateMatrixWorld(true);
 
       return true;
 
@@ -971,9 +1034,9 @@
 
       dragPlaneNormal
         .set(0, 0, 1)
-        .transformDirection(anchor.group.matrixWorld);
+        .transformDirection(smoothRoot.matrixWorld);
 
-      dragPlanePoint.setFromMatrixPosition(anchor.group.matrixWorld);
+      dragPlanePoint.setFromMatrixPosition(smoothRoot.matrixWorld);
 
       dragPlane.setFromNormalAndCoplanarPoint(
         dragPlaneNormal,
@@ -985,7 +1048,7 @@
       }
 
       out.copy(dragHitPoint);
-      anchor.group.worldToLocal(out);
+      smoothRoot.worldToLocal(out);
 
       return true;
 
