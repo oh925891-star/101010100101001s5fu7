@@ -1223,25 +1223,9 @@
           modelRoot.rotation.y += deltaX * ROTATION_SPEED;
 
           // 위아래: 아래로 끌면 모델 위쪽이 나를 향해 일어선다(눈높이 시점)
-          // 카메라에서 땅 윗면이 보이는 동안만 더 세운다(눈높이를 넘으면 멈춤).
-          const tiltGroup = modelRoot.parent;
-          const prevTilt = modelTilt;
-          modelTilt = THREE.MathUtils.clamp(
-            modelTilt + deltaY * TILT_SPEED,
-            0,
-            MAX_TILT
-          );
-          tiltGroup.rotation.x = Math.PI / 2 + modelTilt;
-          if (modelTilt > prevTilt) {
-            tiltGroup.updateMatrixWorld(true);
-            tiltUp.set(0, 1, 0).transformDirection(tiltGroup.matrixWorld);
-            tiltGroup.getWorldPosition(tiltPos);
-            camera.getWorldPosition(tiltCam).sub(tiltPos).normalize();
-            if (tiltUp.dot(tiltCam) < MIN_VIEW_DOT) {
-              modelTilt = prevTilt;
-              tiltGroup.rotation.x = Math.PI / 2 + modelTilt;
-            }
-          }
+          // 위아래: 제한 없이 360° 돌린다(사용자 요청 11/30)
+          modelTilt = (modelTilt + deltaY * TILT_SPEED) % (Math.PI * 2);
+          modelRoot.parent.rotation.x = Math.PI / 2 + modelTilt;
 
           previousX = e.clientX;
           previousY = e.clientY;
