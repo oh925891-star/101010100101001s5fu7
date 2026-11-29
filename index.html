@@ -882,6 +882,15 @@
         return;
       }
 
+      // 영상을 처음 탭하면 소리부터 켠다(브라우저는 탭 같은 사용자 동작이 있어야 소리를 허용)
+      if (!soundEnabled) {
+        soundEnabled = true;
+        video.muted = false;
+        updateSoundButton();
+        playBackgroundVideo();
+        return;
+      }
+
       if (video.paused) {
         playBackgroundVideo();
       } else {
