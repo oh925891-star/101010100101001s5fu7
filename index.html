@@ -158,9 +158,9 @@
     const park = createPark();
     const { modelMoveGroup, aerialMoveGroup: imageMoveGroup } = park;
     const backgroundMoveGroup = new THREE.Group();
-    // 영상은 조감도가 있던 자리(마커 위쪽)에 같은 폭으로 놓는다(park.js AERIAL_* 값과 맞춤)
+    // 영상은 조감도가 있던 자리(마커 아래쪽)에 같은 폭으로 놓는다(park.js AERIAL_* 값과 맞춤)
     const VIDEO_WIDTH = 0.62;
-    const VIDEO_Y = 0.21;
+    const VIDEO_Y = -0.32;   // 영상은 아래, 모델은 위(사용자 요청 11/30)
     const videoFrame = new THREE.Group();
     videoFrame.position.set(0, VIDEO_Y, 0.002);
     videoFrame.scale.setScalar(VIDEO_WIDTH);
@@ -668,8 +668,7 @@
 
           soundButton.style.display = "block";
           updateSoundButton();
-
-          playBackgroundVideo();
+          // 자동 재생하지 않는다. 영상을 탭하면 재생(사용자 요청 11/30)
 
         }
 
@@ -760,8 +759,7 @@
         soundButton.style.display = "block";
 
         updateSoundButton();
-
-        playBackgroundVideo();
+        // 자동 재생하지 않는다. 영상을 탭하면 재생
 
       }
 

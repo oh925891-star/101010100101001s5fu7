@@ -2,10 +2,10 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 // 위치와 크기는 마커 가로 길이 1을 기준으로 한다.
-const AERIAL_Y = 0.21;
+const AERIAL_Y = -0.32;
 const AERIAL_WIDTH = 0.62;
 const AERIAL_Z = 0.002;
-const MODEL_Y = -0.32;
+const MODEL_Y = 0.21;
 const MODEL_SCALE = 0.64;
 const MODEL_Z = 0.03;
 const EXPOSURE = 1.0;
