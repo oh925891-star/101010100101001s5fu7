@@ -1313,17 +1313,22 @@
           const deltaX = e.clientX - previousX;
           const deltaY = e.clientY - previousY;
 
-          // 화면 기준으로 돌린다(세로·가로 어느 방향으로 들어도 같게).
-          // 좌우로 끌기 = 화면 세로축 둘레, 위아래로 끌기 = 화면 가로축 둘레
-          const spin = modelRoot.parent;
-          camera.getWorldQuaternion(camQuat);
-          spin.parent.getWorldQuaternion(parentQuat).invert();
-          screenAxis.set(0, 1, 0).applyQuaternion(camQuat).applyQuaternion(parentQuat);
-          spinQuat.setFromAxisAngle(screenAxis, deltaX * ROTATION_SPEED);
-          spin.quaternion.premultiply(spinQuat);
-          screenAxis.set(1, 0, 0).applyQuaternion(camQuat).applyQuaternion(parentQuat);
-          spinQuat.setFromAxisAngle(screenAxis, deltaY * ROTATION_SPEED);
-          spin.quaternion.premultiply(spinQuat);
+          // 좌우로 끌기 = 모델 자체의 위쪽 축 둘레(턴테이블, 바닥이 기울지 않음)
+          // 위아래로 끌기 = 화면 가로축 둘레로 앞뒤 기울이기
+          // 손이 조금 비뚤어져도 한 방향만 먹도록, 한쪽이 1.5배 넘게 크면 다른 쪽은 버린다.
+          let dx = deltaX;
+          let dy = deltaY;
+          if (Math.abs(dx) > Math.abs(dy) * 1.5) dy = 0;
+          else if (Math.abs(dy) > Math.abs(dx) * 1.5) dx = 0;
+          modelRoot.rotation.y += dx * ROTATION_SPEED;
+          if (dy !== 0) {
+            const spin = modelRoot.parent;
+            camera.getWorldQuaternion(camQuat);
+            spin.parent.getWorldQuaternion(parentQuat).invert();
+            screenAxis.set(1, 0, 0).applyQuaternion(camQuat).applyQuaternion(parentQuat);
+            spinQuat.setFromAxisAngle(screenAxis, dy * ROTATION_SPEED);
+            spin.quaternion.premultiply(spinQuat);
+          }
 
           previousX = e.clientX;
           previousY = e.clientY;
