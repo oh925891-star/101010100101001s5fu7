@@ -813,9 +813,14 @@
     const MAX_ZOOM = 40;
 
     // 위아래로 끌면 모델을 앞으로 세운다(0 = 포스터 위에 눕힘).
-    // 11/30 폰 테스트: + 방향은 바닥면이 보여서 − 방향으로 바꿈.
-    const TILT_SPEED = 0.006;
-    const MAX_TILT = THREE.MathUtils.degToRad(110);
+    // 11/30: 부호 −는 바로 밑면이 보였다. + 가 맞고, 빨리 끌면 눈높이를 지나쳐서 밑면이 보였다 → 카메라 기준으로 멈춤.
+    const TILT_SPEED = 0.004;
+    const MAX_TILT = THREE.MathUtils.degToRad(170);
+    // 땅 윗면과 카메라 방향 사이 최소값(sin 6°): 이보다 낮아지면 밑면이 보이기 직전이라 멈춘다
+    const MIN_VIEW_DOT = 0.1;
+    const tiltUp = new THREE.Vector3();
+    const tiltPos = new THREE.Vector3();
+    const tiltCam = new THREE.Vector3();
     let modelTilt = 0;
 
     // 두 손가락 확대 중심을 잡는 데 쓰는 임시 벡터
@@ -1218,12 +1223,25 @@
           modelRoot.rotation.y += deltaX * ROTATION_SPEED;
 
           // 위아래: 아래로 끌면 모델 위쪽이 나를 향해 일어선다(눈높이 시점)
+          // 카메라에서 땅 윗면이 보이는 동안만 더 세운다(눈높이를 넘으면 멈춤).
+          const tiltGroup = modelRoot.parent;
+          const prevTilt = modelTilt;
           modelTilt = THREE.MathUtils.clamp(
             modelTilt + deltaY * TILT_SPEED,
             0,
             MAX_TILT
           );
-          modelRoot.parent.rotation.x = Math.PI / 2 - modelTilt;
+          tiltGroup.rotation.x = Math.PI / 2 + modelTilt;
+          if (modelTilt > prevTilt) {
+            tiltGroup.updateMatrixWorld(true);
+            tiltUp.set(0, 1, 0).transformDirection(tiltGroup.matrixWorld);
+            tiltGroup.getWorldPosition(tiltPos);
+            camera.getWorldPosition(tiltCam).sub(tiltPos).normalize();
+            if (tiltUp.dot(tiltCam) < MIN_VIEW_DOT) {
+              modelTilt = prevTilt;
+              tiltGroup.rotation.x = Math.PI / 2 + modelTilt;
+            }
+          }
 
           previousX = e.clientX;
           previousY = e.clientY;
