@@ -885,6 +885,7 @@
       // 세운 각도도 처음(포스터 위에 눕힌 상태)으로
       modelTilt = 0;
       modelRoot.parent.rotation.set(Math.PI / 2, 0, 0);
+      modelPitch = 0;
 
     });
 
@@ -916,6 +917,11 @@
     const parentQuat = new THREE.Quaternion();
     const spinQuat = new THREE.Quaternion();
     const screenAxis = new THREE.Vector3();
+    let modelPitch = 0;
+    const MIN_PITCH = THREE.MathUtils.degToRad(-60);
+    const MAX_PITCH = THREE.MathUtils.degToRad(90);
+    const pitchAxis = new THREE.Vector3(1, 0, 0);
+    const lyingQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 
     // 두 손가락 확대 중심을 잡는 데 쓰는 임시 벡터
     const zoomFocus = new THREE.Vector3();
@@ -1313,9 +1319,8 @@
           const deltaX = e.clientX - previousX;
           const deltaY = e.clientY - previousY;
 
-          // 좌우로 끌기 = 모델 자체의 위쪽 축 둘레(턴테이블, 바닥이 기울지 않음)
-          // 위아래로 끌기 = 화면 가로축 둘레로 앞뒤 기울이기
-          // 손이 조금 비뚤어져도 한 방향만 먹도록, 한쪽이 1.5배 넘게 크면 다른 쪽은 버린다.
+          // 좌우로 끌기 = 턴테이블(모델 위쪽 축), 위아래로 끌기 = 앞뒤 기울기(pitch).
+          // 회전을 쌓지 않고 두 각도로만 계산해서 옆으로 비틀리거나 뒤집히지 않는다.
           let dx = deltaX;
           let dy = deltaY;
           if (Math.abs(dx) > Math.abs(dy) * 1.5) dy = 0;
@@ -1323,11 +1328,31 @@
           modelRoot.rotation.y += dx * ROTATION_SPEED;
           if (dy !== 0) {
             const spin = modelRoot.parent;
-            camera.getWorldQuaternion(camQuat);
-            spin.parent.getWorldQuaternion(parentQuat).invert();
-            screenAxis.set(1, 0, 0).applyQuaternion(camQuat).applyQuaternion(parentQuat);
-            spinQuat.setFromAxisAngle(screenAxis, dy * ROTATION_SPEED);
-            spin.quaternion.premultiply(spinQuat);
+            // 눕혀 있을 때만 기울이는 축을 화면 가로 방향(포스터 면 위로 투영)으로 다시 정한다
+            if (Math.abs(modelPitch) < 1e-3) {
+              camera.getWorldQuaternion(camQuat);
+              spin.parent.getWorldQuaternion(parentQuat).invert();
+              screenAxis.set(1, 0, 0).applyQuaternion(camQuat).applyQuaternion(parentQuat);
+              screenAxis.z = 0;
+              if (screenAxis.lengthSq() > 1e-4) pitchAxis.copy(screenAxis.normalize());
+            }
+            const viewDot = () => {
+              spin.updateMatrixWorld(true);
+              tiltUp.set(0, 1, 0).transformDirection(spin.matrixWorld);
+              spin.getWorldPosition(tiltPos);
+              camera.getWorldPosition(tiltCam).sub(tiltPos).normalize();
+              return tiltUp.dot(tiltCam);
+            };
+            const oldPitch = modelPitch;
+            const oldDot = viewDot();
+            modelPitch = THREE.MathUtils.clamp(modelPitch + dy * ROTATION_SPEED, MIN_PITCH, MAX_PITCH);
+            spin.quaternion.setFromAxisAngle(pitchAxis, modelPitch).multiply(lyingQuat);
+            const newDot = viewDot();
+            // 땅 밑면이 보이기 직전이면 더 기울이지 않는다
+            if (newDot < MIN_VIEW_DOT && newDot < oldDot) {
+              modelPitch = oldPitch;
+              spin.quaternion.setFromAxisAngle(pitchAxis, modelPitch).multiply(lyingQuat);
+            }
           }
 
           previousX = e.clientX;
