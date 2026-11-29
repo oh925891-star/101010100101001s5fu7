@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Image AR</title>
+  <link rel="icon" href="data:,">
 
   <script type="importmap">
   {
@@ -14,7 +15,7 @@
     }
   }
   </script>
-/*- CSS -*/
+  <!-- CSS -->
   <style>
     * {
       box-sizing: border-box;
@@ -128,7 +129,7 @@
   <script type="module">
 
     import * as THREE from "three";
-    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { configureParkRenderer, createPark } from "./park.js";
     import { MindARThree } from "mindar-image-three";
 
     const status = document.getElementById("status");
@@ -147,38 +148,15 @@
     const { renderer, scene, camera } = mindarThree;
     const anchor = mindarThree.addAnchor(0);
 
-    // 위치 이동용 그룹(대상별로 분리)
-    // 3D 모델은 modelMoveGroup, 영상은 backgroundMoveGroup, 이미지는 imageMoveGroup에 넣고
-    // 두 손가락이 닿은 대상의 위치변경
-    const modelMoveGroup = new THREE.Group();
+    configureParkRenderer(renderer);
+    const park = createPark();
+    const { modelMoveGroup, aerialMoveGroup: imageMoveGroup } = park;
     const backgroundMoveGroup = new THREE.Group();
-    const imageMoveGroup = new THREE.Group();
-    anchor.group.add(modelMoveGroup);
-    anchor.group.add(backgroundMoveGroup);
-    anchor.group.add(imageMoveGroup);
+    anchor.group.add(park.group, backgroundMoveGroup);
 
-    // 이미지의 기본(초기화) 위치: 영상 아래쪽
     const imageHome = new THREE.Vector3(0, 0, 0);
-
-    // 조명
-    scene.add(
-      new THREE.HemisphereLight(0xffffff, 0x444444, 1.5)
-    ); 
-    // 환경라이트, 수치가 밝기
-    const directionalLight = new THREE.DirectionalLight(
-      0xffffff, 2
-    );
-    
-    directionalLight.position.set(1, 2, 3);
-    scene.add(directionalLight);
-
-    // 콘텐츠 설정
-    const TARGET_MODEL_SIZE = 1.00;
-    const MODEL_HEIGHT_OFFSET = 0.03;
-    // 콘텐츠 urls
     const VIDEO_FILE = "./background.mp4";
     const IMAGE_FILE = "./background.jpg";
-    const MODEL_FILE = "./model.glb";
 
     // 영상과 이미지 사이 간격 (마커 가로 길이 1 기준)
     // 영상 아래에 재생바 0.15
@@ -213,7 +191,9 @@
     let started = false;
     let starting = false;
 
-    const loader = new GLTFLoader();
+    // 애니메이션
+    let mixer = null;
+    const clock = new THREE.Clock();
 
 
     // 상태 표시
@@ -649,9 +629,9 @@
 
     }
 
-    // 영상과 이미지를 동시에 표시
-    loadBackgroundVideo();
-    loadBackgroundImage();
+    // 영상·이미지는 쓰지 않는다(파일 없음). 쓸 때 아래 두 줄을 다시 켠다.
+    // loadBackgroundVideo();
+    // loadBackgroundImage();
 
     // 소리 켜기 / 끄기
     function updateSoundButton() {
@@ -693,68 +673,14 @@
     });
 
 
-    // GLB 3D 모델 로딩
-    loader.load(
-
-      MODEL_FILE,
-
-      (gltf) => {
-
-        const model = gltf.scene;
-
-        const box = new THREE.Box3().setFromObject(model);
-
-        const size = new THREE.Vector3();
-        const center = new THREE.Vector3();
-
-        box.getSize(size);
-        box.getCenter(center);
-
-        const maxDimension = Math.max(
-          size.x,
-          size.y,
-          size.z
-        );
-
-        if (!Number.isFinite(maxDimension) || maxDimension <= 0) {
-          console.log("모델 크기 계산 오류");
-          return;
-        }
-
-        initialFitScale = TARGET_MODEL_SIZE / maxDimension;
-
-        // 밑면 기준 위치
-        model.position.set(
-          -center.x,
-          -box.min.y,
-          -center.z
-        );
-
-        // 크기 및 회전 조작 그룹
-        modelRoot = new THREE.Group();
-
-        modelRoot.scale.setScalar(initialFitScale);
-        modelRoot.add(model);
-
-        // 기존 방향 및 위치 유지
-        const orientationGroup = new THREE.Group();
-
-        orientationGroup.rotation.x = Math.PI / 2;
-        orientationGroup.position.z = MODEL_HEIGHT_OFFSET;
-
-        orientationGroup.add(modelRoot);
-
-        modelMoveGroup.add(orientationGroup);
-
-      },
-
-      undefined,
-
-      (error) => {
-        console.log("GLB 없음 또는 로딩 실패");
-      }
-
-    );
+    park.ready.then(({ modelRoot: root, aerial, mixer: parkMixer }) => {
+      modelRoot = root;
+      initialFitScale = root.scale.x;
+      imageMesh = aerial;
+      mixer = parkMixer;
+    }).catch((error) => {
+      console.error("공원 로딩 오류", error);
+    });
 
 
     // 마커 인식
@@ -809,6 +735,8 @@
         starting = false;
 
         renderer.setAnimationLoop(() => {
+          const delta = Math.min(clock.getDelta(), 0.1);
+          if (mixer) mixer.update(delta);
           updateVideoBar();
           renderer.render(scene, camera);
         });
@@ -866,6 +794,7 @@
     let pinchStartScale = 1;
 
     const ROTATION_SPEED = 0.01;
+    const MAX_ZOOM = 40;
 
     // 영상 두드리기(탭) 판정 기준
     const TAP_MOVE_LIMIT = 10;   // px: 이 이상 움직이면 탭이 아님
@@ -1251,8 +1180,8 @@
           const deltaX = e.clientX - previousX;
           const deltaY = e.clientY - previousY;
 
+          // 좌우로만 돌린다(위아래로 끌면 모델이 뒤집혀서 뺌)
           modelRoot.rotation.y += deltaX * ROTATION_SPEED;
-          modelRoot.rotation.x += deltaY * ROTATION_SPEED;
 
           previousX = e.clientX;
           previousY = e.clientY;
@@ -1275,11 +1204,11 @@
 
           if (dragTargetGroup === modelMoveGroup && modelRoot) {
 
-            // 오브젝트: 기존과 동일한 범위
+            // 공원 모델은 초기 크기의 40배까지 확대한다.
             const clampedScale = THREE.MathUtils.clamp(
               newScale,
               initialFitScale * 0.1,
-              initialFitScale * 10
+              initialFitScale * MAX_ZOOM
             );
 
             modelRoot.scale.setScalar(clampedScale);
