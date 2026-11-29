@@ -747,7 +747,7 @@
       modelRoot = root;
       initialFitScale = root.scale.x;
       imageMesh = aerial;
-      if (videoReady && !videoFailed) aerial.visible = false;
+      if (aerial && videoReady && !videoFailed) aerial.visible = false;
       mixer = parkMixer;
     }).catch((error) => {
       console.error("공원 로딩 오류", error);
