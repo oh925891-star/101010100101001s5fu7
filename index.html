@@ -123,6 +123,7 @@
   <button id="soundButton">소리 켜기</button>
 
   <div id="controls">
+    <button id="freeze">화면 고정</button>
     <button id="reset">초기화</button>
   </div>
 
@@ -179,7 +180,13 @@
     const targetQuat = new THREE.Quaternion();
     const targetScale = new THREE.Vector3();
     let smoothHasPose = false;
+    // "화면 고정"을 켜면 마커를 더 따라가지 않고 지금 자세 그대로 둔다(떨림 0, 확대해서 둘러볼 때).
+    let poseFrozen = false;
     function updateSmoothRoot() {
+      if (poseFrozen && smoothHasPose) {
+        smoothRoot.visible = true;
+        return;
+      }
       if (!anchor.group.visible) {
         smoothRoot.visible = false;
         smoothHasPose = false;
@@ -191,9 +198,18 @@
         smoothPos.copy(targetPos); smoothQuat.copy(targetQuat); smoothScale.copy(targetScale);
         smoothHasPose = true;
       } else {
-        smoothPos.lerp(targetPos, SMOOTH_FACTOR);
-        smoothQuat.slerp(targetQuat, SMOOTH_FACTOR);
-        smoothScale.lerp(targetScale, SMOOTH_FACTOR);
+        // 확대할수록 더 천천히 따라가고, 아주 작은 흔들림(데드존)은 무시한다.
+        const zoom = (modelRoot && initialFitScale) ? Math.max(1, modelRoot.scale.x / initialFitScale) : 1;
+        const factor = Math.max(0.015, SMOOTH_FACTOR / Math.pow(zoom, 0.7));
+        const angle = smoothQuat.angleTo(targetQuat);
+        const move = smoothPos.distanceTo(targetPos) / Math.max(targetScale.x, 1e-6);
+        const deadAngle = THREE.MathUtils.degToRad(zoom > 3 ? 0.8 : 0.25);
+        const deadMove = zoom > 3 ? 0.006 : 0.002;
+        if (angle > deadAngle || move > deadMove) {
+          smoothPos.lerp(targetPos, factor);
+          smoothQuat.slerp(targetQuat, factor);
+          smoothScale.lerp(targetScale, factor);
+        }
       }
       smoothRoot.matrix.compose(smoothPos, smoothQuat, smoothScale);
       smoothRoot.matrixWorldNeedsUpdate = true;
@@ -835,6 +851,14 @@
     window.addEventListener("resize", handleOrientationChange);
     window.addEventListener("orientationchange", handleOrientationChange);
 
+
+    // 화면 고정 / 해제
+    const freezeButton = document.getElementById("freeze");
+    freezeButton.addEventListener("click", () => {
+      poseFrozen = !poseFrozen;
+      freezeButton.textContent = poseFrozen ? "고정 해제" : "화면 고정";
+      if (!poseFrozen) smoothHasPose = false;   // 해제하면 지금 마커 위치로 바로 맞춘다
+    });
 
     // 초기화
     document.getElementById("reset").addEventListener("click", () => {
