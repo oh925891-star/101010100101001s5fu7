@@ -857,7 +857,7 @@
 
       // 세운 각도도 처음(포스터 위에 눕힌 상태)으로
       modelTilt = 0;
-      modelRoot.parent.rotation.x = Math.PI / 2;
+      modelRoot.parent.rotation.set(Math.PI / 2, 0, 0);
 
     });
 
@@ -885,6 +885,10 @@
     const tiltPos = new THREE.Vector3();
     const tiltCam = new THREE.Vector3();
     let modelTilt = 0;
+    const camQuat = new THREE.Quaternion();
+    const parentQuat = new THREE.Quaternion();
+    const spinQuat = new THREE.Quaternion();
+    const screenAxis = new THREE.Vector3();
 
     // 두 손가락 확대 중심을 잡는 데 쓰는 임시 벡터
     const zoomFocus = new THREE.Vector3();
@@ -1282,13 +1286,17 @@
           const deltaX = e.clientX - previousX;
           const deltaY = e.clientY - previousY;
 
-          // 좌우: 턴테이블처럼 돌린다
-          modelRoot.rotation.y += deltaX * ROTATION_SPEED;
-
-          // 위아래: 아래로 끌면 모델 위쪽이 나를 향해 일어선다(눈높이 시점)
-          // 위아래: 제한 없이 360° 돌린다(사용자 요청 11/30)
-          modelTilt = (modelTilt + deltaY * TILT_SPEED) % (Math.PI * 2);
-          modelRoot.parent.rotation.x = Math.PI / 2 + modelTilt;
+          // 화면 기준으로 돌린다(세로·가로 어느 방향으로 들어도 같게).
+          // 좌우로 끌기 = 화면 세로축 둘레, 위아래로 끌기 = 화면 가로축 둘레
+          const spin = modelRoot.parent;
+          camera.getWorldQuaternion(camQuat);
+          spin.parent.getWorldQuaternion(parentQuat).invert();
+          screenAxis.set(0, 1, 0).applyQuaternion(camQuat).applyQuaternion(parentQuat);
+          spinQuat.setFromAxisAngle(screenAxis, deltaX * ROTATION_SPEED);
+          spin.quaternion.premultiply(spinQuat);
+          screenAxis.set(1, 0, 0).applyQuaternion(camQuat).applyQuaternion(parentQuat);
+          spinQuat.setFromAxisAngle(screenAxis, deltaY * ROTATION_SPEED);
+          spin.quaternion.premultiply(spinQuat);
 
           previousX = e.clientX;
           previousY = e.clientY;
