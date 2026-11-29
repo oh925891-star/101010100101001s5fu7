@@ -152,11 +152,18 @@
     const park = createPark();
     const { modelMoveGroup, aerialMoveGroup: imageMoveGroup } = park;
     const backgroundMoveGroup = new THREE.Group();
+    // 영상은 조감도가 있던 자리(마커 위쪽)에 같은 폭으로 놓는다(park.js AERIAL_* 값과 맞춤)
+    const VIDEO_WIDTH = 0.62;
+    const VIDEO_Y = 0.21;
+    const videoFrame = new THREE.Group();
+    videoFrame.position.set(0, VIDEO_Y, 0.002);
+    videoFrame.scale.setScalar(VIDEO_WIDTH);
+    backgroundMoveGroup.add(videoFrame);
     anchor.group.add(park.group, backgroundMoveGroup);
 
     const imageHome = new THREE.Vector3(0, 0, 0);
-    const VIDEO_FILE = "./background.mp4";
-    const IMAGE_FILE = "./background.jpg";
+    const VIDEO_FILE = "./video.mp4";
+    const IMAGE_FILE = "./aerial.jpg";
 
     // 영상과 이미지 사이 간격 (마커 가로 길이 1 기준)
     // 영상 아래에 재생바 0.15
@@ -218,7 +225,7 @@
 
       if (backgroundMesh) {
 
-        backgroundMoveGroup.remove(backgroundMesh);
+        videoFrame.remove(backgroundMesh);
 
         backgroundMesh.geometry.dispose();
         backgroundMesh.material.dispose();
@@ -273,9 +280,12 @@
       plane.position.set(0, 0, 0);
       plane.renderOrder = 0;
 
-      backgroundMoveGroup.add(plane);
+      videoFrame.add(plane);
 
       backgroundMesh = plane;
+
+      // 영상이 뜨면 같은 자리의 조감도 이미지는 숨긴다
+      if (imageMesh) imageMesh.visible = false;
       backgroundTexture = texture;
 
       // 영상 바로 아래에 재생바 생성
@@ -340,7 +350,7 @@
       group.add(track);
       group.add(fill);
 
-      backgroundMoveGroup.add(group);
+      videoFrame.add(group);
 
       videoBar = { group, track, fill, hit };
 
@@ -350,7 +360,7 @@
 
       if (!videoBar) return;
 
-      backgroundMoveGroup.remove(videoBar.group);
+      videoFrame.remove(videoBar.group);
 
       [videoBar.track, videoBar.fill, videoBar.hit].forEach((mesh) => {
         mesh.geometry.dispose();
@@ -506,6 +516,7 @@
       soundButton.style.display = "none";
 
       clearBackground();
+      if (imageMesh) imageMesh.visible = true;
 
       // 이미지는 처음부터 항상 표시 중이므로, 영상이 사라진 뒤 이미지 위치만 다시 계산
       updateImageHome();
@@ -630,7 +641,7 @@
     }
 
     // 영상·이미지는 쓰지 않는다(파일 없음). 쓸 때 아래 두 줄을 다시 켠다.
-    // loadBackgroundVideo();
+    loadBackgroundVideo();
     // loadBackgroundImage();
 
     // 소리 켜기 / 끄기
@@ -677,6 +688,7 @@
       modelRoot = root;
       initialFitScale = root.scale.x;
       imageMesh = aerial;
+      if (videoReady && !videoFailed) aerial.visible = false;
       mixer = parkMixer;
     }).catch((error) => {
       console.error("공원 로딩 오류", error);
