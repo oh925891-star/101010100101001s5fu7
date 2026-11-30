@@ -121,20 +121,20 @@
 
 
     // ▼▼▼ 이 오브젝트의 위치: GPS 측정 페이지에서 구한 평균 위도(lat), 경도(lng)를 넣으세요 ▼▼▼
-    const OBJECT_LAT = 36.8502819;
-    const OBJECT_LNG = 127.1515937;
+    const OBJECT_LAT = 36.8502276;
+    const OBJECT_LNG = 127.1512097;
 
     // 설정 제일중요!!!!!!!
     const cfg = {
       modelFile: "./model.glb",  // 모델 변경시 여기!
       imageFile: "./background.jpg", // 이미지 변경시 여기!
-      videoFile: "./background.mp4", // 영상 변경시 여기!!!
+      videoFile: "./video.mp4", // 영상 변경시 여기!!!
 
-      modelSize: 1.0,       // 모델의 가장 긴 변을 이 길이(m)로 자동 맞춤 (마커 버전과 같은 방식)
+      modelSize: 5.0,       // 모델의 가장 긴 변을 이 길이(m)로 자동 맞춤 (마커 버전과 같은 방식)
       eyeHeight: 1.4,       // 폰을 든 높이(m) 사람의 시선값!!! 
       lift: 0.8,            // 바닥에서 오브젝트를 띄우는 높이(m). 0 이면 바닥에 닿는다!!! 피하자!!! 파묻힐 수 있음!
 
-      panelWidth: 1.0,      // 이미지/영상 가로 길이(m)
+      panelWidth: 3.0,      // 이미지/영상 가로 길이(m)
       panelGap: 0.15,       // 영상과 이미지 사이 간격(m)
       panelOffset: 1.2,     // 오브젝트와 같이 있을 때, 이미지와 영상이 우측으로 표출되는 거리(m)
 
