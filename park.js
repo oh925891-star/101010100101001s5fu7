@@ -8,9 +8,22 @@ const AERIAL_Z = 0.002;
 const MODEL_Y = 0.21;
 const MODEL_SCALE = 0.64;
 const MODEL_Z = 0.03;
-const EXPOSURE = 1.0;
+const EXPOSURE = 1.25;
 // three r160의 meshbasic 셰이더에서 라이트맵에 1/π를 곱한다.
 const LIGHTMAP_INTENSITY = 1.7 * Math.PI;
+const BASE_SHADOW_FILL = 0.14;
+const DECK_CANOPY_SHADOW_FILL = 0.40;
+const DECK_UNDER_CANOPY_MATERIALS = new Set([
+  "deck_wood",
+  "wood__lm_deck",
+  "grey_metal__lm_deck",
+  "bronze_metal__lm_deck",
+  "silver_metal__lm_deck",
+  "concrete__lm_deck",
+  "canopy_fabric__lm_deck"
+]);
+const LIGHTMAP_SHADER_TARGET =
+  "reflectedLight.indirectDiffuse += lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI;";
 
 export function configureParkRenderer(renderer) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -36,6 +49,21 @@ function toBasicMaterial(source, materials) {
     side: source.side,
     toneMapped: !bakedWater
   });
+  if (material.lightMap) {
+    const shadowFill = DECK_UNDER_CANOPY_MATERIALS.has(source.name)
+      ? DECK_CANOPY_SHADOW_FILL
+      : BASE_SHADOW_FILL;
+    const fillLiteral = shadowFill.toFixed(3);
+    material.customProgramCacheKey = () => `park-lm-fill-${fillLiteral}`;
+    material.onBeforeCompile = (shader) => {
+      if (!shader.fragmentShader.includes(LIGHTMAP_SHADER_TARGET)) return;
+      shader.fragmentShader = shader.fragmentShader.replace(
+        LIGHTMAP_SHADER_TARGET,
+        `vec3 parkLmLight = lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI;\n` +
+        `reflectedLight.indirectDiffuse += parkLmLight + vec3(${fillLiteral}) * (vec3(1.0) - clamp(parkLmLight, 0.0, 1.0));`
+      );
+    };
+  }
   materials.set(source, material);
   return material;
 }
