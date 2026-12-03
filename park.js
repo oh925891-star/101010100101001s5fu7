@@ -83,9 +83,10 @@ function fitModel({ scene: model, animations }, targetSize = MODEL_SCALE) {
 
 export async function loadParkModel(
   url = new URL("./model.glb", import.meta.url).href,
-  targetSize = MODEL_SCALE
+  targetSize = MODEL_SCALE,
+  onProgress = undefined
 ) {
-  const gltf = await new GLTFLoader().loadAsync(url);
+  const gltf = await new GLTFLoader().loadAsync(url, onProgress);
   const { modelRoot, mixer } = fitModel(gltf, targetSize);
   return { modelRoot, fitScale: modelRoot.scale.x, mixer };
 }

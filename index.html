@@ -18,6 +18,7 @@
 
   <style>
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
 
     body {
       margin: 0;
@@ -28,17 +29,23 @@
       font-family: sans-serif;
     }
 
-    #status {
+    .glass, #controls button, #closeHelp {
+      background: rgba(17, 17, 17, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+    }
+
+    #status, #directionHint, #gestureHint {
       position: fixed;
-      top: max(15px, env(safe-area-inset-top, 0px));
+      top: max(18px, env(safe-area-inset-top, 0px));
       left: 50%;
       transform: translateX(-50%);
       z-index: 2000;
       width: max-content;
-      max-width: calc(100dvw - 24px);
+      max-width: calc(100dvw - max(12px, env(safe-area-inset-left, 0px)) - max(12px, env(safe-area-inset-right, 0px)));
       padding: 10px 16px;
-      color: white;
-      background: #222c;
       border-radius: 20px;
       font-size: 13px;
       text-align: center;
@@ -46,19 +53,38 @@
       pointer-events: none;
     }
 
-    #startButton {
-      display: none;
+    #startOverlay, #loadingOverlay {
       position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      z-index: 2000;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: max(24px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
+    }
+    #startOverlay { z-index: 3000; }
+    #loadingOverlay { z-index: 2500; pointer-events: none; }
+    .card {
+      width: min(100%, 360px);
+      padding: 28px 24px;
+      border-radius: 24px;
+      text-align: center;
+      line-height: 1.6;
+    }
+    #startTitle { margin: 0 0 12px; font-size: 28px; }
+    #startSubtitle { margin: 0 0 24px; font-size: 15px; }
+    #startError { color: #ffd1c9; font-size: 14px; }
+    button { cursor: pointer; touch-action: manipulation; font: inherit; }
+    button:active { transform: scale(0.96); }
+    button:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+    button:disabled { cursor: wait; opacity: 0.65; }
+    #startButton {
       padding: 16px 26px;
       border: 0;
       border-radius: 12px;
-      background: white;
+      color: #111;
+      background: #fff;
+      font-weight: 600;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.35);
       font-size: 17px;
-      touch-action: manipulation;
     }
 
     #controls {
@@ -76,14 +102,75 @@
 
     #controls button {
       padding: 10px 16px;
-      border: 0;
       border-radius: 20px;
-      background: #000;
-      color: white;
       font-size: 13px;
       white-space: nowrap;
       touch-action: manipulation;
       pointer-events: auto;
+    }
+
+    #gestureHint {
+      top: auto;
+      bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + 60px);
+      font-size: 12px;
+    }
+    #helpPopover {
+      position: fixed;
+      inset: 0;
+      margin: auto;
+      width: min(360px, calc(100dvw - max(24px, env(safe-area-inset-left, 0px)) - max(24px, env(safe-area-inset-right, 0px))));
+      height: fit-content;
+      max-height: calc(100dvh - max(24px, env(safe-area-inset-top, 0px)) - max(24px, env(safe-area-inset-bottom, 0px)));
+      overflow: auto;
+      padding: 24px;
+      border-radius: 24px;
+      z-index: 4000;
+      line-height: 1.8;
+    }
+    #helpPopover h2 { margin-top: 0; font-size: 20px; }
+    #helpPopover ul { padding-left: 20px; font-size: 14px; }
+    #debugMeta { color: #ccc; font-size: 12px; }
+    #closeHelp { padding: 10px 20px; border-radius: 16px; }
+    [popover]:is(:popover-open, .\:popover-open) { display: block; }
+    @supports not selector(:popover-open) {
+      [popover]:not(.\:popover-open) { display: none; }
+    }
+
+    progress {
+      appearance: none;
+      border: 0 solid;
+      overflow: clip;
+      container-type: inline-size;
+      border-radius: 1e5px;
+      background: rgba(255,255,255,0.2);
+      box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.2);
+      inline-size: 100%;
+      block-size: 8px;
+      --progress-bar-indeterminate-animation-duration: 1.5s;
+    }
+    progress::-webkit-progress-bar { background: transparent; }
+    progress::-webkit-progress-value {
+      background: #fff;
+      border-radius: 1e5px;
+      transition: inline-size 0.3s;
+      animation: var(--progress-bar-animation, revert-rule);
+    }
+    progress::-moz-progress-bar {
+      background: #fff;
+      border-radius: 1e5px;
+      transition: inline-size 0.3s;
+      animation: var(--progress-bar-animation, revert-rule);
+    }
+    progress:indeterminate {
+      --progress-bar-animation: progress-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear;
+    }
+    @keyframes progress-bar-indeterminate {
+      from, to { inline-size: 30%; margin-right: auto; }
+      from { translate: -100%; }
+      to { translate: 100cqi; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      progress { --progress-bar-indeterminate-animation-duration: 10s; }
     }
 
     #touchArea {
@@ -96,7 +183,7 @@
     }
 
     @media (pointer: coarse) {
-      #controls button, #startButton {
+      #controls button, #startButton, #closeHelp {
         min-block-size: 44px;
         min-inline-size: 44px;
       }
@@ -104,11 +191,41 @@
   </style>
 </head>
 <body>
-  <div id="status" role="status" aria-live="polite">AR 준비 중...</div>
+  <div id="status" class="glass" role="status" aria-live="polite" hidden></div>
   <div id="touchArea"></div>
-  <button id="startButton">카메라 시작</button>
-  <div id="controls">
-    <button id="reset">초기화</button>
+  <div id="directionHint" class="glass" hidden></div>
+  <div id="gestureHint" class="glass" hidden>한 손가락: 회전·기울기 · 두 손가락: 확대·이동</div>
+  <div id="controls" hidden>
+    <button id="bringFront" type="button">내 앞으로</button>
+    <button id="reset" type="button">초기화</button>
+    <button id="helpButton" type="button" commandfor="helpPopover" command="toggle-popover" aria-label="조작법 및 상태 안내" aria-controls="helpPopover" aria-expanded="false">?</button>
+  </div>
+  <div id="loadingOverlay" hidden>
+    <div class="card glass">
+      <p id="loadingTitle">3D 공원 모델을 불러오는 중</p>
+      <progress id="loadingProgress" max="100" aria-labelledby="loadingTitle"></progress>
+      <p id="loadingText">잠시만 기다려 주세요...</p>
+    </div>
+  </div>
+  <div id="startOverlay">
+    <div class="card glass">
+      <h1 id="startTitle">공원 AR</h1>
+      <p id="startSubtitle">카메라와 위치 권한을 허용하면 눈앞에 공원 3D 모델이 나타납니다</p>
+      <p id="startError" role="alert" hidden></p>
+      <button id="startButton" type="button">AR 시작하기</button>
+    </div>
+  </div>
+  <div id="helpPopover" class="glass" popover aria-labelledby="helpTitle">
+    <h2 id="helpTitle">조작법 및 상태 안내</h2>
+    <ul>
+      <li>한 손가락 좌우: 회전</li>
+      <li>한 손가락 위아래: 기울기</li>
+      <li>두 손가락: 확대/축소 · 이동</li>
+      <li>내 앞으로: 내 시야 앞으로 불러오기</li>
+      <li>초기화: 원래 GPS 위치·탑뷰 복원</li>
+    </ul>
+    <p id="debugMeta">GPS 측정 중</p>
+    <button id="closeHelp" type="button" commandfor="helpPopover" command="hide-popover">닫기</button>
   </div>
 
   <script type="module">
@@ -116,9 +233,27 @@
     import * as LocAR from "locar";
     import { configureParkRenderer, loadParkModel } from "./park.js";
 
+    if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
+      import("https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js");
+    }
+    if (!("commandForElement" in HTMLButtonElement.prototype)) {
+      import("https://esm.run/invokers-polyfill");
+    }
+
     const status = document.getElementById("status");
     const startButton = document.getElementById("startButton");
     const touchArea = document.getElementById("touchArea");
+    const startOverlay = document.getElementById("startOverlay");
+    const startError = document.getElementById("startError");
+    const controls = document.getElementById("controls");
+    const loadingOverlay = document.getElementById("loadingOverlay");
+    const loadingProgress = document.getElementById("loadingProgress");
+    const loadingText = document.getElementById("loadingText");
+    const directionHint = document.getElementById("directionHint");
+    const gestureHint = document.getElementById("gestureHint");
+    const helpPopover = document.getElementById("helpPopover");
+    const helpButton = document.getElementById("helpButton");
+    const debugMeta = document.getElementById("debugMeta");
     const OBJECT_LAT = 36.8502276;
     const OBJECT_LNG = 127.1512097;
     const cfg = {
@@ -127,8 +262,9 @@
       modelCenterY: 0.0,
       loadRadius: 30,
       unloadRadius: 50,
-      gpsMinAccuracy: 30,
+      gpsMinAccuracy: 50,
       gpsMinDistance: 2,
+      frontDistance: 5.5,
       minZoom: 0.15,
       maxZoom: 20
     };
@@ -142,10 +278,18 @@
     let rawWatchId = null;
     let started = false;
     let starting = false;
+    let startAttempt = 0;
+    let gestureHintShown = false;
+    let gestureHintTimer = null;
+    let lastDirectionText = "";
     const clock = new THREE.Clock();
     const camWorld = new THREE.Vector3();
     const objWorld = new THREE.Vector3();
     const camDir = new THREE.Vector3();
+    const frontWorld = new THREE.Vector3();
+    const dirWorld = new THREE.Vector3();
+    const camLocal = new THREE.Vector3();
+    const projNdc = new THREE.Vector3();
     const activePointers = new Map();
     let previousX = 0;
     let previousY = 0;
@@ -182,16 +326,73 @@
     }
 
     function renderStatus() {
-      const parts = [rawAccuracy === null ? "GPS 찾는 중..." : "GPS 오차 " + rawAccuracy.toFixed(1) + "m"];
       let nearest = null;
       for (const o of objects) {
         if (Number.isFinite(o.d) && (!nearest || o.d < nearest.d)) nearest = o;
       }
-      if (nearest) parts.push("오브젝트 " + nearest.d.toFixed(1) + "m");
+      debugMeta.textContent = rawAccuracy === null ? "GPS 측정 중" :
+        "GPS 오차 " + rawAccuracy.toFixed(1) + "m" + (nearest ? " · 거리 " + nearest.d.toFixed(1) + "m" : "");
       const entry = active.values().next().value;
-      parts.push(!entry ? "대기 중" : entry.failed ? "모델 로딩 실패" : entry.modelRoot ? "모델 표시 중" : "모델 불러오는 중");
-      const text = parts.join(" · ");
+      status.hidden = !started || !!entry?.modelRoot || !loadingOverlay.hidden;
+      if (status.hidden) return;
+      let text = "3D 공원 모델을 불러오는 중이에요...";
+      if (entry?.failed) text = "모델을 불러오지 못했어요. 다시 시도해 주세요";
+      else if (rawAccuracy === null) text = "현재 위치를 확인하고 있어요...";
+      else if (rawAccuracy > cfg.gpsMinAccuracy && !user) text = "GPS 신호를 안정화하는 중이에요...";
+      else if (nearest?.d > cfg.loadRadius) text = "이 전시는 공원 현장(30m 이내)에서 체험할 수 있어요 (" + Math.round(nearest.d) + "m)";
       if (status.textContent !== text) status.textContent = text;
+    }
+
+    function classifyDirection(camLocal, projNdc) {
+      if (camLocal.z < 0 && Math.abs(projNdc.x) <= 0.85 && Math.abs(projNdc.y) <= 0.85) return "";
+      const horizAngle = Math.atan2(camLocal.x, -camLocal.z);
+      if (Math.abs(horizAngle) > THREE.MathUtils.degToRad(135)) return "뒤쪽을 바라보세요";
+      if (camLocal.z < 0 && Math.abs(projNdc.x) <= 0.85) {
+        return camLocal.y > 0 ? "▲ 위쪽을 바라보세요" : "▼ 아래쪽을 바라보세요";
+      }
+      return camLocal.x < 0 ? "◀ 왼쪽으로 돌려 보세요" : "오른쪽으로 돌려 보세요 ▶";
+    }
+
+    function updateDirectionHint() {
+      const entry = getActiveEntry();
+      let nextDirectionText = "";
+      if (app && entry) {
+        entry.modelMoveGroup.updateMatrixWorld(true);
+        entry.modelMoveGroup.getWorldPosition(dirWorld);
+        camLocal.copy(dirWorld);
+        app.camera.worldToLocal(camLocal);
+        projNdc.copy(dirWorld).project(app.camera);
+        nextDirectionText = classifyDirection(camLocal, projNdc);
+      }
+      if (nextDirectionText !== lastDirectionText) {
+        directionHint.textContent = nextDirectionText;
+        directionHint.hidden = !nextDirectionText;
+        lastDirectionText = nextDirectionText;
+      }
+    }
+
+    function hideGestureHint() {
+      clearTimeout(gestureHintTimer);
+      gestureHintTimer = null;
+      gestureHint.hidden = true;
+    }
+
+    function showGestureHint() {
+      if (gestureHintShown) return;
+      gestureHintShown = true;
+      gestureHint.hidden = false;
+      gestureHintTimer = setTimeout(hideGestureHint, 5000);
+    }
+
+    function updateLoadingProgress(ev) {
+      if (ev?.lengthComputable && ev.total > 0) {
+        const pct = Math.min(100, Math.round((ev.loaded / ev.total) * 100));
+        loadingProgress.value = pct;
+        loadingText.textContent = pct + "%";
+      } else {
+        loadingProgress.removeAttribute("value");
+        loadingText.textContent = "잠시만 기다려 주세요...";
+      }
     }
 
     function aimFacingGroup(entry) {
@@ -228,7 +429,11 @@
       };
       locar.add(root, o.lng, o.lat, 0);
       active.set(o.id, entry);
-      loadParkModel(cfg.modelFile, o.modelSize).then(({ modelRoot, fitScale, mixer }) => {
+      updateLoadingProgress();
+      loadingOverlay.hidden = false;
+      loadParkModel(cfg.modelFile, o.modelSize, (ev) => {
+        if (!entry.disposed) updateLoadingProgress(ev);
+      }).then(({ modelRoot, fitScale, mixer }) => {
         if (entry.disposed) {
           mixer?.stopAllAction();
           if (mixer) mixer.uncacheRoot(mixer.getRoot());
@@ -239,10 +444,13 @@
         tiltGroup.add(modelRoot);
         aimFacingGroup(entry);
         entry.hasAimed = true;
+        loadingOverlay.hidden = true;
+        showGestureHint();
         renderStatus();
       }).catch((error) => {
         if (entry.disposed) return;
         entry.failed = true;
+        loadingOverlay.hidden = true;
         console.error("모델 로딩 실패:", error);
         renderStatus();
       });
@@ -263,11 +471,14 @@
       if (!entry) return;
       entry.disposed = true;
       clearGesture();
+      hideGestureHint();
+      loadingOverlay.hidden = true;
       entry.mixer?.stopAllAction();
       if (entry.mixer) entry.mixer.uncacheRoot(entry.mixer.getRoot());
       entry.root.removeFromParent();
       disposeObject(entry.root);
       active.delete(id);
+      updateDirectionHint();
     }
 
     function refresh() {
@@ -314,6 +525,7 @@
     }
 
     touchArea.addEventListener("pointerdown", (e) => {
+      hideGestureHint();
       const entry = getActiveEntry();
       if (!started || !entry || e.button !== 0 || activePointers.size >= 2) return;
       e.preventDefault();
@@ -388,32 +600,84 @@
     }, { passive: false });
 
     function cleanupAR() {
+      startAttempt++;
+      starting = false;
       if (rawWatchId !== null) navigator.geolocation.clearWatch(rawWatchId);
       rawWatchId = null;
       locar?.stopGps();
       for (const id of active.keys()) removeEntry(id);
       clearGesture();
+      hideGestureHint();
+      loadingOverlay.hidden = true;
+      controls.hidden = true;
+      status.hidden = true;
+      try { helpPopover.hidePopover?.(); } catch {}
       app?.deviceOrientationControls?.dispose();
       app?.webcam?.dispose();
       app?.renderer?.setAnimationLoop(null);
       app?.renderer?.domElement.remove();
       app?.renderer?.dispose();
       app = null;
+      document.querySelectorAll(".locar-device-orientation-permission-modal").forEach((modal) => modal.remove());
       locar = null;
       user = null;
       rawAccuracy = null;
       started = false;
       touchArea.style.pointerEvents = "none";
+      updateDirectionHint();
+    }
+
+    function startErrorMessage(error) {
+      const code = typeof error?.code === "string" ? error.code : error?.name || error?.code || error;
+      switch (code) {
+        case "NotAllowedError":
+        case "PermissionDeniedError":
+          return "카메라 권한을 허용한 뒤 다시 시도해 주세요";
+        case "NotFoundError":
+        case "DevicesNotFoundError":
+          return "카메라를 찾을 수 없어요. 카메라가 있는 기기로 접속해 주세요";
+        case "LOCAR_NO_MEDIA_DEVICES_API":
+          return "카메라를 지원하는 브라우저에서 HTTPS 주소로 접속해 주세요";
+        case "LOCAR_DEVICE_ORIENTATION_PERMISSION_DENIED":
+        case "LOCAR_DEVICE_ORIENTATION_PERMISSION_FAILED":
+          return "동작 및 방향 센서 권한을 허용한 뒤 다시 시도해 주세요";
+        case "LOCAR_DEVICE_ORIENTATION_NO_HTTPS":
+          return "보안 연결(HTTPS) 주소로 다시 접속해 주세요";
+        case "LOCAR_DEVICE_ORIENTATION_NOT_SUPPORTED":
+          return "방향 센서를 지원하는 스마트폰으로 접속해 주세요";
+        case "GEOLOCATION_UNSUPPORTED":
+          return "위치 기능을 지원하는 브라우저로 접속해 주세요";
+        case 1:
+        case "GEOLOCATION_PERMISSION_DENIED":
+          return "위치 권한을 허용한 뒤 다시 시도해 주세요";
+        default:
+          return "AR을 시작하지 못했어요. 브라우저 권한을 확인하고 다시 시도해 주세요";
+      }
+    }
+
+    function handleStartFailure(error) {
+      console.error("AR 시작 오류:", error);
+      cleanupAR();
+      startError.textContent = startErrorMessage(error);
+      startError.hidden = false;
+      startButton.textContent = "다시 시도";
+      startButton.disabled = false;
+      startOverlay.hidden = false;
+      startButton.focus();
     }
 
     async function startAR() {
       if (started || starting) return;
-      starting = true;
       cleanupAR();
-      status.textContent = "카메라 권한 확인 중...";
-      startButton.style.display = "none";
+      const attempt = startAttempt;
+      starting = true;
+      startButton.disabled = true;
+      startError.hidden = true;
+      startError.textContent = "";
       try {
-        if (!("geolocation" in navigator)) throw new Error("이 브라우저는 위치 기능을 지원하지 않습니다");
+        if (!("geolocation" in navigator)) throw { code: "GEOLOCATION_UNSUPPORTED" };
+        // LocAR emits this error inside its constructor, before listeners can attach.
+        if (!navigator.mediaDevices?.getUserMedia) throw { code: "LOCAR_NO_MEDIA_DEVICES_API" };
         objects = [{ id: 1, lat: OBJECT_LAT, lng: OBJECT_LNG, modelSize: cfg.modelSize }];
         app = new LocAR.App({
           cameraOptions: { hFov: 80, near: 0.1, far: 1000 },
@@ -426,9 +690,15 @@
         app.scene.onBeforeRender = () => {
           const delta = Math.min(clock.getDelta(), 0.1);
           for (const entry of active.values()) entry.mixer?.update(delta);
+          updateDirectionHint();
         };
         const currentApp = app;
-        locar = await app.start();
+        app.webcam.on("webcamerror", (error) => {
+          if (app === currentApp) handleStartFailure(error);
+        });
+        const startedLocar = await app.start();
+        if (app !== currentApp) return;
+        locar = startedLocar;
         locar.on("gpsupdate", (ev) => {
           if (app !== currentApp) return;
           const c = ev.position.coords;
@@ -436,32 +706,71 @@
           refresh();
         });
         locar.on("gpserror", (error) => {
-          if (app === currentApp) status.textContent = "위치 오류: " + (error.message || error.code);
+          if (app !== currentApp) return;
+          if (error.code === 1) handleStartFailure(error);
+          else renderStatus();
         });
         await locar.startGps();
+        if (app !== currentApp) return;
         rawWatchId = navigator.geolocation.watchPosition(
           (pos) => {
             if (app !== currentApp) return;
             rawAccuracy = pos.coords.accuracy;
             renderStatus();
           },
-          () => {},
+          (error) => {
+            if (app === currentApp && error.code === 1) handleStartFailure(error);
+          },
           { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
         );
         started = true;
         touchArea.style.pointerEvents = "auto";
+        startOverlay.hidden = true;
+        startError.textContent = "";
+        startError.hidden = true;
+        controls.hidden = false;
         renderStatus();
       } catch (error) {
-        console.error("AR 시작 오류:", error);
-        cleanupAR();
-        status.textContent = error?.message || error?.code || "카메라를 시작할 수 없습니다";
-        startButton.style.display = "block";
+        if (attempt === startAttempt) handleStartFailure(error);
       } finally {
-        starting = false;
+        if (attempt === startAttempt) {
+          starting = false;
+          startButton.disabled = false;
+        }
       }
     }
 
+    function bringModelInFront(entry) {
+      app.camera.updateMatrixWorld(true);
+      app.camera.getWorldPosition(camWorld);
+      app.camera.getWorldDirection(camDir);
+      let fx = camDir.x, fz = camDir.z;
+      const length = Math.hypot(fx, fz);
+      if (length > 1e-6) { fx /= length; fz /= length; }
+      else { fx = 0; fz = -1; }
+      frontWorld.set(camWorld.x + fx * cfg.frontDistance, camWorld.y + cfg.modelCenterY, camWorld.z + fz * cfg.frontDistance);
+      entry.facingGroup.rotation.set(0, Math.atan2(-fx, -fz), 0);
+      entry.modelYaw = 0;
+      entry.modelPitch = 0;
+      entry.modelRoot.rotation.set(0, 0, 0);
+      entry.tiltGroup.rotation.set(Math.PI / 2, 0, 0);
+      entry.modelRoot.scale.setScalar(entry.fitScale);
+      entry.facingGroup.updateMatrixWorld(true);
+      entry.modelMoveGroup.position.copy(entry.facingGroup.worldToLocal(frontWorld.clone()));
+      clearGesture();
+      renderStatus();
+      updateDirectionHint();
+    }
+
     startButton.addEventListener("click", startAR);
+    document.getElementById("bringFront").addEventListener("click", () => {
+      const entry = getActiveEntry();
+      if (entry) bringModelInFront(entry);
+    });
+    helpPopover.addEventListener("toggle", (event) => {
+      helpButton.setAttribute("aria-expanded", String(event.newState === "open"));
+      if (event.newState === "closed" && started) helpButton.focus();
+    });
     document.getElementById("reset").addEventListener("click", () => {
       const entry = getActiveEntry();
       if (entry) {
@@ -475,13 +784,16 @@
         aimFacingGroup(entry);
         entry.hasAimed = true;
         renderStatus();
+        updateDirectionHint();
       } else if (started) {
+        for (const [id, pending] of active) {
+          if (pending.failed) removeEntry(id);
+        }
         refresh();
       } else {
         startAR();
       }
     });
-    startAR();
   </script>
 </body>
 </html>
