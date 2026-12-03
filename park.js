@@ -40,7 +40,7 @@ function toBasicMaterial(source, materials) {
   return material;
 }
 
-function fitModel({ scene: model, animations }) {
+function fitModel({ scene: model, animations }, targetSize = MODEL_SCALE) {
   // 장면 아래에 숨긴 애니메이션 객체는 정적 모델 크기에서 뺀다.
   const animated = new Set(animations.flatMap((clip) => clip.tracks.map((track) => {
     const { nodeName } = THREE.PropertyBinding.parseTrackName(track.name);
@@ -73,12 +73,21 @@ function fitModel({ scene: model, animations }) {
   const center = box.getCenter(new THREE.Vector3());
   model.position.sub(new THREE.Vector3(center.x, box.min.y, center.z));
   const modelRoot = new THREE.Group();
-  modelRoot.scale.setScalar(MODEL_SCALE / maxDimension);
+  modelRoot.scale.setScalar(targetSize / maxDimension);
   modelRoot.add(model);
 
   const mixer = animations.length ? new THREE.AnimationMixer(model) : null;
   for (const clip of animations) mixer.clipAction(clip).play();
   return { modelRoot, mixer };
+}
+
+export async function loadParkModel(
+  url = new URL("./model.glb", import.meta.url).href,
+  targetSize = MODEL_SCALE
+) {
+  const gltf = await new GLTFLoader().loadAsync(url);
+  const { modelRoot, mixer } = fitModel(gltf, targetSize);
+  return { modelRoot, fitScale: modelRoot.scale.x, mixer };
 }
 
 export function createPark() {
